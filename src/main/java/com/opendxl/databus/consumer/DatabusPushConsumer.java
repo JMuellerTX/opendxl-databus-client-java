@@ -64,7 +64,7 @@ public final class DatabusPushConsumer<P> extends DatabusConsumer<P> implements 
     /**
      * A future instance to control the listener thread
      */
-    private Future<DatabusPushConsumerListenerResponse> listenerFuture;
+    private volatile Future<DatabusPushConsumerListenerResponse> listenerFuture;
 
     /**
      * it states if the main loop should continue or stop
@@ -79,7 +79,7 @@ public final class DatabusPushConsumer<P> extends DatabusConsumer<P> implements 
     /**
      * An future instance to control the main loop
      */
-    private DatabusPushConsumerFuture databusPushConsumerFuture = null;
+    private volatile DatabusPushConsumerFuture databusPushConsumerFuture = null;
 
     /**
      * A latch to signal that the main loop has finished.
@@ -183,7 +183,7 @@ public final class DatabusPushConsumer<P> extends DatabusConsumer<P> implements 
      * @throws DatabusClientRuntimeException if {@link DatabusPushConsumer}is closed.
      * @return Future to monitoring the message processing
      */
-    public DatabusPushConsumerFuture pushAsync(final Duration timeout) {
+    public synchronized DatabusPushConsumerFuture pushAsync(final Duration timeout) {
 
         if (stopRequested.get()) {
             throw new DatabusClientRuntimeException("pushAsync cannot be performed because DatabusPushConsumer is "
@@ -433,7 +433,7 @@ public final class DatabusPushConsumer<P> extends DatabusConsumer<P> implements 
                 listenerFuture.cancel(true);
             }
             executor.shutdown();
-            executor.awaitTermination(5, TimeUnit.MILLISECONDS);
+            executor.awaitTermination(5, TimeUnit.SECONDS);
             if (pushAsyncExecutor != null) {
                 countDownLatch.await(5, TimeUnit.SECONDS);
             }
