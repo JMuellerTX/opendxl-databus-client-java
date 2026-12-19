@@ -60,8 +60,8 @@ public final class SSLSaslPlainCredential implements Credential {
                                   final String userPassword) {
 
         final String saslJaasConfig = "org.apache.kafka.common.security.plain.PlainLoginModule required "
-                + "username=\"" + userName + "\" "
-                + "password=\"" + userPassword + "\";";
+                + "username=\"" + escapeJaasValue(userName) + "\" "
+                + "password=\"" + escapeJaasValue(userPassword) + "\";";
 
         config = new HashMap<>();
         config.put(SECURITY_PROTOCOL_KEY, "SASL_SSL");
@@ -69,6 +69,16 @@ public final class SSLSaslPlainCredential implements Credential {
         config.put(SSL_TRUSTSTORE_PASSWORD_KEY, trustStorePassword);
         config.put(SASL_MECHANISM_KEY, "PLAIN");
         config.put(SASL_JAAS_CONFIG_KEY, saslJaasConfig);
+    }
+
+    private static String escapeJaasValue(final String value) {
+        if (value == null) {
+            throw new IllegalArgumentException("SASL credential value cannot be null");
+        }
+        if (value.indexOf('\r') >= 0 || value.indexOf('\n') >= 0 || value.indexOf('\0') >= 0) {
+            throw new IllegalArgumentException("SASL credential value must not contain CR, LF, or NUL characters");
+        }
+        return value.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
     /**

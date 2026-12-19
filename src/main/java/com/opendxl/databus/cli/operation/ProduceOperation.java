@@ -24,7 +24,7 @@ import joptsimple.internal.Strings;
 import org.slf4j.LoggerFactory;
 import org.slf4j.Logger;
 
-import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
@@ -156,25 +156,33 @@ public class ProduceOperation implements CommandLineOperation {
             // Create a producer
             config.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, brokerList);
             Producer<byte[]> producer = new DatabusProducer<>(config, new ByteArraySerializer());
+            try {
+                // Create a Databus Message
+                final byte[] payload = message.getBytes(StandardCharsets.UTF_8);
+                RoutingData routingData = getRoutingData(topic, shardingKey, tenantGroup, partition);
 
-            // Create a Databus Message
-            final byte[] payload = message.getBytes(Charset.defaultCharset());
-            RoutingData routingData = getRoutingData(topic, shardingKey, tenantGroup, partition);
+                final MessagePayload<byte[]> messagePayload = new MessagePayload<>(payload);
+                final Headers headers = new Headers(headersMap);
+                final ProducerRecord<byte[]> producerRecord = new ProducerRecord<>(routingData, headers,
+                        messagePayload);
 
-            final MessagePayload<byte[]> messagePayload = new MessagePayload<>(payload);
-            final Headers headers = new Headers(headersMap);
-            final ProducerRecord<byte[]> producerRecord = new ProducerRecord<>(routingData, headers, messagePayload);
-
-            // Produce the message
-            producer.send(producerRecord, new ProducerResultCallback(producerRecord.getRoutingData().getShardingKey()));
-            final boolean isElapsed = countDownLatch.await(PRODUCER_RESULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
-            if (!isElapsed) {
-                LOG.error("Error sending a record . TIMEOUT");
-                return new ExecutionResult("ERROR", "TIMEOUT", options.asMap());
+                // Produce the message
+                producer.send(producerRecord,
+                        new ProducerResultCallback(producerRecord.getRoutingData().getShardingKey()));
+                final boolean isElapsed = countDownLatch.await(PRODUCER_RESULT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+                if (!isElapsed) {
+                    LOG.error("Error sending a record . TIMEOUT");
+                    return new ExecutionResult("ERROR", "TIMEOUT", options.asMap());
+                }
+                producer.flush();
+                return executionResult;
+            } finally {
+                try {
+                    producer.close();
+                } catch (Exception closeException) {
+                    LOG.error("Error closing producer: " + closeException.getMessage(), closeException);
+                }
             }
-            producer.flush();
-            producer.close();
-            return executionResult;
 
         } catch (Exception e) {
             CliUtils.printUsageAndFinish(CommandLineInterface.parser, e.getMessage(), e);

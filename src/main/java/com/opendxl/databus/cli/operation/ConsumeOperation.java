@@ -18,6 +18,7 @@ import joptsimple.ArgumentAcceptingOptionSpec;
 import joptsimple.OptionSet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -237,7 +238,7 @@ public class ConsumeOperation implements CommandLineOperation {
             // Collects records and creates result
             for (ConsumerRecord<byte[]> record : records) {
                 recordResults.add(new ConsumerRecordResult(record.getKey(),
-                        new String(record.getMessagePayload().getPayload()),
+                        new String(record.getMessagePayload().getPayload(), StandardCharsets.UTF_8),
                         record.getComposedTopic(),
                         record.getTopic(),
                         record.getTenantGroup(),
